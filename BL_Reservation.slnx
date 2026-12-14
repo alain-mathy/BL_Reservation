@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="BL_Reservation.Shared/BL_Reservation.Shared.csproj" />
+  <Project Path="BL_Reservation/BL_Reservation.Client/BL_Reservation.Client.csproj" />
+  <Project Path="BL_Reservation/BL_Reservation/BL_Reservation.csproj" />
+</Solution>
