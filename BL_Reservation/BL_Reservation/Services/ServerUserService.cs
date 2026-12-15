@@ -1,6 +1,7 @@
 ﻿using BL_Reservation.Data;
 using BL_Reservation.Security;
 using BL_Reservation.Shared.DTOs.Users;
+using BL_Reservation.Shared.Enums;
 using BL_Reservation.Shared.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -114,5 +115,30 @@ namespace BL_Reservation.Services
             await dbContext.SaveChangesAsync();
             return true;
         }
+
+        public async Task<bool> UpdateUserRoleAsync(int userId, UserRole newRole)
+        {
+            var user = await dbContext.Users.FindAsync(userId);
+            if (user is null || user.IsDeleted) return false;
+
+            user.RoleId = (int)newRole;
+            user.UpdatedAt = DateTime.UtcNow;
+
+            await dbContext.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<bool> RestoreUserAsync(int userId)
+        {
+            var user = await dbContext.Users.FindAsync(userId);
+            if (user is null || !user.IsDeleted) return false;
+
+            user.IsDeleted = false;
+            user.UpdatedAt = DateTime.UtcNow;
+
+            await dbContext.SaveChangesAsync();
+            return true;
+        }
+
     }
 }

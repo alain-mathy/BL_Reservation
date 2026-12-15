@@ -58,11 +58,35 @@ namespace BL_Reservation.Controllers
         }
 
         [HttpDelete("{id:int}")]
-        [Authorize(Roles = nameof(UserRole.Admin))]
         public async Task<IActionResult> Delete(int id)
         {
+            if (!IsCurrentUserOrAdmin(id))
+            {
+                return Forbid();
+            }
+
             var deleted = await userService.DeleteUserAsync(id);
             return deleted ? NoContent() : NotFound();
+        }
+
+        [HttpPatch("{id:int}/role")]
+        [Authorize(Roles = nameof(UserRole.Admin))]
+        public async Task<IActionResult> UpdateRole(int id, [FromBody] UserRole newRole)
+        {
+            var updated = await userService.UpdateUserRoleAsync(id, newRole);
+            return updated ? NoContent() : NotFound();
+        }
+
+        [HttpPatch("{id:int}/restore")]
+        public async Task<IActionResult> Restore(int id)
+        {
+            if (!IsCurrentUserOrAdmin(id))
+            {
+                return Forbid();
+            }
+
+            var restored = await userService.RestoreUserAsync(id);
+            return restored ? NoContent() : NotFound();
         }
 
         private bool IsCurrentUserOrAdmin(int targetUserId)

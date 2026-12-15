@@ -1,14 +1,27 @@
 ﻿@page "/admin/users-management"
-@rendermode InteractiveAuto
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
 @attribute [Authorize(Roles = nameof(UserRole.Admin))]
 
 <PageTitle>Users Management</PageTitle>
 
 <div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>Users Management</h2>
-        <div class="d-flex gap-2">
-            <input type="search" class="form-control" placeholder="Search name or email..." @bind="_searchFilter" @bind:event="oninput" />
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <h2 class="mb-0">Users Management</h2>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <input type="search"
+                   class="form-control w-auto"
+                   placeholder="Search name or email..."
+                   @bind="_searchFilter"
+                   @bind:event="oninput" />
+
+            <select class="form-select w-auto" @bind="_selectedRoleFilter">
+                <option value="">All Roles</option>
+                @foreach (var role in Enum.GetValues<UserRole>())
+                {
+                    <option value="@role.ToString()">@role</option>
+                }
+            </select>
+
             <div class="form-check form-switch d-flex align-items-center ms-2">
                 <input class="form-check-input me-2" type="checkbox" id="showDeleted" @bind="_showDeleted" />
                 <label class="form-check-label text-nowrap" for="showDeleted">Show Deleted</label>
@@ -30,11 +43,13 @@
                     <PropertyColumn Property="@(u => u.Id)" Title="ID" Sortable="true" />
                     <PropertyColumn Property="@(u => u.FullName)" Title="Name" Sortable="true" />
                     <PropertyColumn Property="@(u => u.Email)" Title="Email" Sortable="true" />
+
                     <TemplateColumn Title="Role" Sortable="true" SortBy="@(GridSort<UserDto>.ByAscending(u => u.RoleName))">
                         <span class="badge @(context.RoleName == nameof(UserRole.Admin) ? "bg-danger" : "bg-secondary")">
                             @context.RoleName
                         </span>
                     </TemplateColumn>
+
                     <TemplateColumn Title="Email Confirmed">
                         @if (context.IsEmailConfirmed)
                         {
@@ -45,6 +60,7 @@
                             <span class="badge bg-warning text-dark">Pending</span>
                         }
                     </TemplateColumn>
+
                     <TemplateColumn Title="Status">
                         @if (context.IsDeleted)
                         {
@@ -55,12 +71,20 @@
                             <span class="badge bg-primary">Active</span>
                         }
                     </TemplateColumn>
+
                     <PropertyColumn Property="@(u => u.LastLogin)" Title="Last Login" Format="yyyy-MM-dd HH:mm" Sortable="true" />
+
                     <TemplateColumn Title="Actions">
-                        @if (!context.IsDeleted && context.RoleName != nameof(UserRole.Admin))
+                        @if (context.IsDeleted)
                         {
-                            <button class="btn btn-sm btn-outline-danger" @onclick="() => ConfirmDeleteAsync(context.Id)">
-                                Delete
+                            <button class="btn btn-sm btn-outline-success" @onclick="() => HandleRestoreAsync(context.Id)">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Recover
+                            </button>
+                        }
+                        else if (context.Id != _currentUserId)
+                        {
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => HandleDeleteAsync(context.Id)">
+                                <i class="bi bi-trash me-1"></i>Delete
                             </button>
                         }
                     </TemplateColumn>
@@ -75,13 +99,16 @@
 
 @code {
     private List<UserDto> _users = [];
-    private readonly PaginationState _pagination = new() { ItemsPerPage = int.MaxValue };
+    private readonly PaginationState _pagination = new() { ItemsPerPage = 10 };
     private string _searchFilter = string.Empty;
+    private string _selectedRoleFilter = string.Empty;
     private bool _showDeleted = true;
     private bool _isLoading = true;
+    private int _currentUserId;
 
     private IQueryable<UserDto> FilteredUsers => _users
         .Where(u => _showDeleted || !u.IsDeleted)
+        .Where(u => string.IsNullOrEmpty(_selectedRoleFilter) || u.RoleName == _selectedRoleFilter)
         .Where(u => string.IsNullOrWhiteSpace(_searchFilter)
             || u.FullName.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase)
             || u.Email.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase))
@@ -89,6 +116,10 @@
 
     protected override async Task OnInitializedAsync()
     {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userIdClaim = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        int.TryParse(userIdClaim, out _currentUserId);
+
         await LoadUsersAsync();
     }
 
@@ -99,7 +130,7 @@
         _isLoading = false;
     }
 
-    private async Task ConfirmDeleteAsync(int userId)
+    private async Task HandleDeleteAsync(int userId)
     {
         var success = await UserService.DeleteUserAsync(userId);
         if (success)
@@ -110,6 +141,20 @@
         else
         {
             ToastService.ShowError("Failed to delete user.");
+        }
+    }
+
+    private async Task HandleRestoreAsync(int userId)
+    {
+        var success = await UserService.RestoreUserAsync(userId);
+        if (success)
+        {
+            ToastService.ShowSuccess("User recovered successfully.");
+            await LoadUsersAsync();
+        }
+        else
+        {
+            ToastService.ShowError("Failed to recover user.");
         }
     }
 }

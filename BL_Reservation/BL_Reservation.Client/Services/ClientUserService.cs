@@ -1,4 +1,5 @@
 ﻿using BL_Reservation.Shared.DTOs.Users;
+using BL_Reservation.Shared.Enums;
 using BL_Reservation.Shared.Interfaces;
 using System.Net.Http.Json;
 
@@ -33,5 +34,18 @@ namespace BL_Reservation.Client.Services
             var response = await httpClient.DeleteAsync($"api/users/{userId}");
             return response.IsSuccessStatusCode;
         }
+
+        public async Task<bool> UpdateUserRoleAsync(int userId, UserRole newRole)
+        {
+            var response = await httpClient.PatchAsJsonAsync($"api/users/{userId}/role", newRole);
+            return response.IsSuccessStatusCode;
+        }
+
+        public async Task<bool> RestoreUserAsync(int userId)
+        {
+            var response = await httpClient.PatchAsync($"api/users/{userId}/restore", null);
+            return response.IsSuccessStatusCode;
+        }
+
     }
 }

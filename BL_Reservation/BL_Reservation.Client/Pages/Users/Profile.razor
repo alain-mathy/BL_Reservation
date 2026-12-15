@@ -5,7 +5,15 @@
 <PageTitle>My Profile</PageTitle>
 
 <div class="container mt-4">
-    <h2 class="mb-4">My Profile</h2>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">My Profile</h2>
+        @if (_user is not null)
+        {
+            <span class="badge @(_user.IsDeleted ? "bg-dark" : "bg-primary") fs-6">
+                @(_user.IsDeleted ? "Account Deleted" : "Account Active")
+            </span>
+        }
+    </div>
 
     @if (_isLoading)
     {
@@ -34,12 +42,12 @@
                             <div class="row mb-3">
                                 <div class="col-md-6">
                                     <label class="form-label">First Name</label>
-                                    <InputText class="form-control" @bind-Value="_profileModel.FirstName" />
+                                    <InputText class="form-control" @bind-Value="_profileModel.FirstName" disabled="@_user.IsDeleted" />
                                     <ValidationMessage For="@(() => _profileModel.FirstName)" class="text-danger small" />
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Last Name</label>
-                                    <InputText class="form-control" @bind-Value="_profileModel.LastName" />
+                                    <InputText class="form-control" @bind-Value="_profileModel.LastName" disabled="@_user.IsDeleted" />
                                     <ValidationMessage For="@(() => _profileModel.LastName)" class="text-danger small" />
                                 </div>
                             </div>
@@ -47,82 +55,118 @@
                             <div class="row mb-3">
                                 <div class="col-md-6">
                                     <label class="form-label">Date of Birth</label>
-                                    <InputDate class="form-control" @bind-Value="_profileModel.DateOfBirth" />
+                                    <InputDate class="form-control" @bind-Value="_profileModel.DateOfBirth" disabled="@_user.IsDeleted" />
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Avatar URL</label>
-                                    <InputText class="form-control" @bind-Value="_profileModel.ImageUrl" />
+                                    <InputText class="form-control" @bind-Value="_profileModel.ImageUrl" disabled="@_user.IsDeleted" />
                                 </div>
                             </div>
-                             
-                            <hr class="my-3" />
-                            <h5 class="text-secondary border-bottom pb-2 my-4 fw-bold">Address Details (Optional)</h5>
-                            <!-- PREDICTIVE ADDRESS SEARCH FIELD -->
-                            <div class="mb-4 position-relative">
+
+                            @if (!_user.IsDeleted)
+                            {
                                 <AddressAutocomplete Label="Search your address (Auto-complete)"
-                                                     Placeholder="Start typing to update your address (e.g., 10 Rue de la Paix)..."
-                                                     DefaultValue="@_initialAddressQuery"
+                                                     Placeholder="Start typing to update your address..."
                                                      OnAddressSelected="HandleAddressMapping" />
-                            </div>
+                            }
 
                             <div class="row mb-3">
                                 <div class="col-md-9">
                                     <label class="form-label">Street</label>
-                                    <InputText class="form-control" @bind-Value="_profileModel.Street" />
+                                    <InputText class="form-control" @bind-Value="_profileModel.Street" disabled="@_user.IsDeleted" />
                                 </div>
                                 <div class="col-md-3">
                                     <label class="form-label">Number</label>
-                                    <InputText class="form-control" @bind-Value="_profileModel.HouseNumber" />
+                                    <InputText class="form-control" @bind-Value="_profileModel.HouseNumber" disabled="@_user.IsDeleted" />
                                 </div>
                             </div>
 
                             <div class="row mb-3">
                                 <div class="col-md-4">
                                     <label class="form-label">Postal Code</label>
-                                    <InputText class="form-control" @bind-Value="_profileModel.PostalCode" />
+                                    <InputText class="form-control" @bind-Value="_profileModel.PostalCode" disabled="@_user.IsDeleted" />
                                 </div>
                                 <div class="col-md-8">
                                     <label class="form-label">City</label>
-                                    <InputText class="form-control" @bind-Value="_profileModel.City" />
+                                    <InputText class="form-control" @bind-Value="_profileModel.City" disabled="@_user.IsDeleted" />
                                 </div>
                             </div>
 
-                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                            @if (!_user.IsDeleted)
+                            {
+                                <button type="submit" class="btn btn-primary">Save Changes</button>
+                            }
                         </EditForm>
                     </div>
                 </div>
             </div>
 
-            <!-- Change Password -->
+            <!-- Right Column: Change Password & Account Status -->
             <div class="col-md-5 mb-4">
-                <div class="card shadow-sm">
-                    <div class="card-header">
-                        <h5 class="mb-0">Change Password</h5>
+                @if (!_user.IsDeleted)
+                {
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">Change Password</h5>
+                        </div>
+                        <div class="card-body">
+                            <EditForm Model="_passwordModel" OnValidSubmit="HandleChangePasswordAsync">
+                                <DataAnnotationsValidator />
+
+                                <div class="mb-3">
+                                    <label class="form-label">Current Password</label>
+                                    <InputText type="password" class="form-control" @bind-Value="_passwordModel.CurrentPassword" />
+                                    <ValidationMessage For="@(() => _passwordModel.CurrentPassword)" class="text-danger small" />
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">New Password</label>
+                                    <InputText type="password" class="form-control" @bind-Value="_passwordModel.NewPassword" />
+                                    <ValidationMessage For="@(() => _passwordModel.NewPassword)" class="text-danger small" />
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Confirm New Password</label>
+                                    <InputText type="password" class="form-control" @bind-Value="_passwordModel.ConfirmNewPassword" />
+                                    <ValidationMessage For="@(() => _passwordModel.ConfirmNewPassword)" class="text-danger small" />
+                                </div>
+
+                                <button type="submit" class="btn btn-warning">Update Password</button>
+                            </EditForm>
+                        </div>
+                    </div>
+                }
+
+                <!-- Account Status / Recover Card -->
+                <div class="card shadow-sm @(_user.IsDeleted ? "border-warning" : "border-danger")">
+                    <div class="card-header @(_user.IsDeleted ? "bg-warning text-dark" : "bg-danger text-white")">
+                        <h5 class="mb-0">Account Status</h5>
                     </div>
                     <div class="card-body">
-                        <EditForm Model="_passwordModel" OnValidSubmit="HandleChangePasswordAsync">
-                            <DataAnnotationsValidator />
-
-                            <div class="mb-3">
-                                <label class="form-label">Current Password</label>
-                                <InputText type="password" class="form-control" @bind-Value="_passwordModel.CurrentPassword" />
-                                <ValidationMessage For="@(() => _passwordModel.CurrentPassword)" class="text-danger small" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">New Password</label>
-                                <InputText type="password" class="form-control" @bind-Value="_passwordModel.NewPassword" />
-                                <ValidationMessage For="@(() => _passwordModel.NewPassword)" class="text-danger small" />
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Confirm New Password</label>
-                                <InputText type="password" class="form-control" @bind-Value="_passwordModel.ConfirmNewPassword" />
-                                <ValidationMessage For="@(() => _passwordModel.ConfirmNewPassword)" class="text-danger small" />
-                            </div>
-
-                            <button type="submit" class="btn btn-warning">Update Password</button>
-                        </EditForm>
+                        @if (_user.IsDeleted)
+                        {
+                            <p class="text-muted small mb-3">
+                                This account is currently deactivated (soft-deleted). You can recover it at any time to restore full access.
+                            </p>
+                            <button type="button" class="btn btn-success w-100" @onclick="HandleRecoverAccountAsync">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Recover Account
+                            </button>
+                        }
+                        else if (_user.RoleName != nameof(UserRole.Admin))
+                        {
+                            <p class="text-muted small mb-3">
+                                Deactivating your account will mark it as deleted. You can recover it later from this page.
+                            </p>
+                            <button type="button" class="btn btn-outline-danger w-100" @onclick="HandleDeleteAccountAsync">
+                                <i class="bi bi-trash me-1"></i>Delete Account
+                            </button>
+                        }
+                        else
+                        {
+                            <p class="text-muted small mb-0">
+                                Administrator accounts cannot be deleted.
+                            </p>
+                        }
                     </div>
                 </div>
             </div>
@@ -134,17 +178,17 @@
     private UserDto? _user;
     private UpdateUserProfileDto _profileModel = new();
     private ChangePasswordDto _passwordModel = new();
-
     private bool _isLoading = true;
-    private bool _profileSuccess;
-    private bool _passwordSuccess;
-    private string _initialAddressQuery = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadProfileAsync();
+    }
+    private async Task LoadProfileAsync()
+    {
+        _isLoading = true;
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         var userIdClaim = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
         if (int.TryParse(userIdClaim, out int userId))
         {
             _user = await UserService.GetUserByIdAsync(userId);
@@ -163,31 +207,34 @@
                 };
             }
         }
-
         _isLoading = false;
     }
-
+    private void HandleAddressMapping(ProxyAddressItem selected)
+    {
+        _profileModel.Street = selected.Street;
+        _profileModel.HouseNumber = selected.HouseNumber;
+        _profileModel.PostalCode = selected.PostalCode;
+        _profileModel.City = selected.City;
+    }
     private async Task HandleUpdateProfileAsync()
     {
         if (_user is null) return;
-
-        _profileSuccess = await UserService.UpdateProfileAsync(_user.Id, _profileModel);
-        if (_profileSuccess)
+        var success = await UserService.UpdateProfileAsync(_user.Id, _profileModel);
+        if (success)
         {
             ToastService.ShowSuccess("Profile updated successfully.");
+            await LoadProfileAsync();
         }
         else
         {
             ToastService.ShowError("Failed to update profile.");
         }
     }
-
     private async Task HandleChangePasswordAsync()
     {
         if (_user is null) return;
-
-        _passwordSuccess = await UserService.ChangePasswordAsync(_user.Id, _passwordModel);
-        if (_passwordSuccess)
+        var success = await UserService.ChangePasswordAsync(_user.Id, _passwordModel);
+        if (success)
         {
             ToastService.ShowSuccess("Password changed successfully.");
             _passwordModel = new ChangePasswordDto();
@@ -197,17 +244,32 @@
             ToastService.ShowError("Failed to change password. Check your current password.");
         }
     }
-
-    /// <summary>
-    /// Event callback method executed when an address item layout is chosen from the auto-complete dropdown.
-    /// Maps properties directly onto the local user database tracker model reference.
-    /// </summary>
-    /// <param name="selectedAddress">The structural address DTO layer object resolved by the remote proxy engine.</param>
-    private void HandleAddressMapping(ProxyAddressItem selectedAddress)
+    private async Task HandleDeleteAccountAsync()
     {
-        _profileModel.Street = selectedAddress.Street;
-        _profileModel.HouseNumber = selectedAddress.HouseNumber;
-        _profileModel.PostalCode = selectedAddress.PostalCode;
-        _profileModel.City = selectedAddress.City;
+        if (_user is null) return;
+        var success = await UserService.DeleteUserAsync(_user.Id);
+        if (success)
+        {
+            ToastService.ShowSuccess("Account marked as deleted.");
+            await LoadProfileAsync();
+        }
+        else
+        {
+            ToastService.ShowError("Failed to delete account.");
+        }
+    }
+    private async Task HandleRecoverAccountAsync()
+    {
+        if (_user is null) return;
+        var success = await UserService.RestoreUserAsync(_user.Id);
+        if (success)
+        {
+            ToastService.ShowSuccess("Account recovered successfully.");
+            await LoadProfileAsync();
+        }
+        else
+        {
+            ToastService.ShowError("Failed to recover account.");
+        }
     }
 }
