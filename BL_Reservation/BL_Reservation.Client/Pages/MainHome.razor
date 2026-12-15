@@ -1,0 +1,220 @@
+﻿@page "/"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+
+<PageTitle>Home - ResourceBooking</PageTitle>
+
+<div class="container mt-4">
+    <AuthorizeView>
+        <Authorized>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                <div>
+                    <h2 class="mb-1">Welcome back, @GetFirstName(context.User)!</h2>
+                    <p class="text-muted mb-0">Manage your schedule and book available rooms, equipment, or vehicles.</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="/resources" class="btn btn-outline-primary">
+                        <i class="bi bi-box-seam me-1"></i>Browse Resources
+                    </a>
+                    <a href="/calendar" class="btn btn-primary">
+                        <i class="bi bi-calendar-plus me-1"></i>Open Calendar
+                    </a>
+                </div>
+            </div>
+
+            @if (_isLoading)
+            {
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            }
+            else
+            {
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="card shadow-sm border-start border-primary border-4 h-100">
+                            <div class="card-body d-flex align-items-center justify-content-between">
+                                <div>
+                                    <div class="text-muted small text-uppercase fw-bold">Available Rooms</div>
+                                    <div class="fs-3 fw-bold">@_resources.Count(r => r.Type == ResourceType.Room)</div>
+                                </div>
+                                <i class="bi bi-door-open text-primary display-6"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card shadow-sm border-start border-info border-4 h-100">
+                            <div class="card-body d-flex align-items-center justify-content-between">
+                                <div>
+                                    <div class="text-muted small text-uppercase fw-bold">Equipment Items</div>
+                                    <div class="fs-3 fw-bold">@_resources.Count(r => r.Type == ResourceType.Equipment)</div>
+                                </div>
+                                <i class="bi bi-tools text-info display-6"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card shadow-sm border-start border-warning border-4 h-100">
+                            <div class="card-body d-flex align-items-center justify-content-between">
+                                <div>
+                                    <div class="text-muted small text-uppercase fw-bold">Fleet Vehicles</div>
+                                    <div class="fs-3 fw-bold">@_resources.Count(r => r.Type == ResourceType.Vehicle)</div>
+                                </div>
+                                <i class="bi bi-car-front text-warning display-6"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-clock-history text-primary me-2"></i>My Upcoming Bookings
+                        </h5>
+                        <a href="/my-reservations" class="btn btn-sm btn-link text-decoration-none">View All</a>
+                    </div>
+                    <div class="card-body p-0">
+                        @if (!_upcomingBookings.Any())
+                        {
+                            <div class="p-4 text-center text-muted">
+                                <p class="mb-2">You have no upcoming reservations scheduled.</p>
+                                <a href="/calendar" class="btn btn-sm btn-primary">Book a Resource Now</a>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Resource</th>
+                                            <th>Title</th>
+                                            <th>Date</th>
+                                            <th>Time Slot</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var booking in _upcomingBookings)
+                                        {
+                                            <tr>
+                                                <td>
+                                                    <span class="badge bg-light text-dark border me-1">@booking.ResourceType</span>
+                                                    <span class="fw-semibold">@booking.ResourceName</span>
+                                                </td>
+                                                <td>
+                                                    @if (booking.RecurrenceRuleId.HasValue)
+                                                    {
+                                                        <i class="bi bi-arrow-repeat text-info me-1" title="Recurring"></i>
+                                                    }
+                                                    @booking.Title
+                                                </td>
+                                                <td>@booking.StartTime.ToString("ddd, MMM dd, yyyy")</td>
+                                                <td>@booking.StartTime.ToString("HH:mm") – @booking.EndTime.ToString("HH:mm")</td>
+                                                <td>
+                                                    <span class="badge @(booking.Status == ReservationStatus.Confirmed ? "bg-success" : "bg-warning text-dark")">
+                                                        @booking.Status
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </Authorized>
+        <NotAuthorized>
+            <div class="p-5 mb-4 bg-light rounded-3 border shadow-sm text-center">
+                <div class="container-fluid py-3">
+                    <i class="bi bi-calendar2-week-fill text-primary display-3 mb-3"></i>
+                    <h1 class="display-5 fw-bold">Smart Resource Booking</h1>
+                    <p class="col-md-8 mx-auto fs-5 text-muted mb-4">
+                        Easily reserve meeting rooms, shared equipment, and company vehicles with real-time conflict detection and recurring schedules.
+                    </p>
+                    <div class="d-flex justify-content-center gap-3">
+                        <a href="/login" class="btn btn-primary btn-lg px-4">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+                        </a>
+                        <a href="/register" class="btn btn-outline-secondary btn-lg px-4">
+                            Create Account
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-4 text-center">
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm p-3">
+                        <div class="card-body">
+                            <i class="bi bi-door-open text-primary display-5 mb-3"></i>
+                            <h5 class="card-title">Meeting Rooms</h5>
+                            <p class="card-text text-muted small">
+                                Check room capacities, locations, and operating hours before booking your next team session.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm p-3">
+                        <div class="card-body">
+                            <i class="bi bi-tools text-info display-5 mb-3"></i>
+                            <h5 class="card-title">Shared Equipment</h5>
+                            <p class="card-text text-muted small">
+                                Reserve projectors, laptops, cameras, and technical gear without double-booking conflicts.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm p-3">
+                        <div class="card-body">
+                            <i class="bi bi-car-front text-warning display-5 mb-3"></i>
+                            <h5 class="card-title">Company Vehicles</h5>
+                            <p class="card-text text-muted small">
+                                Plan single or recurring trips with our fleet vehicles directly from the interactive weekly calendar.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </NotAuthorized>
+    </AuthorizeView>
+</div>
+
+@code {
+    private List<ResourceDto> _resources = [];
+    private List<ReservationDto> _upcomingBookings = [];
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (authState.User.Identity?.IsAuthenticated == true)
+        {
+            var claim = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (int.TryParse(claim, out int userId))
+            {
+                _resources = await ResourceService.GetAllResourcesAsync(activeOnly: true);
+
+                var allMyBookings = await ReservationService.GetUserReservationsAsync(userId);
+                _upcomingBookings = allMyBookings
+                    .Where(b => b.EndTime >= DateTime.Now && (b.Status == ReservationStatus.Confirmed || b.Status == ReservationStatus.Pending))
+                    .OrderBy(b => b.StartTime)
+                    .Take(5)
+                    .ToList();
+            }
+        }
+
+        _isLoading = false;
+    }
+
+    private static string GetFirstName(ClaimsPrincipal user)
+    {
+        return user.FindFirst(ClaimTypes.GivenName)?.Value
+            ?? user.Identity?.Name
+            ?? "User";
+    }
+}
