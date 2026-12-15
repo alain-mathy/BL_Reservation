@@ -1,0 +1,152 @@
+﻿@page "/resources"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@attribute [Authorize]
+
+<PageTitle>Resources Catalog</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h2 class="mb-0">Available Resources</h2>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <input type="search"
+                   class="form-control w-auto"
+                   placeholder="Search name, location..."
+                   @bind="_searchFilter"
+                   @bind:event="oninput" />
+
+            <select class="form-select w-auto" @bind="_selectedTypeFilter">
+                <option value="">All Categories</option>
+                @foreach (var type in Enum.GetValues<ResourceType>())
+                {
+                    <option value="@type.ToString()">@type</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    }
+    else if (!FilteredResources.Any())
+    {
+        <div class="alert alert-info">No active resources found matching your criteria.</div>
+    }
+    else
+    {
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            @foreach (var resource in FilteredResources)
+            {
+                <div class="col">
+                    <div class="card h-100 shadow-sm">
+                        @if (!string.IsNullOrWhiteSpace(resource.ImageUrl))
+                        {
+                            <img src="@resource.ImageUrl" class="card-img-top" alt="@resource.Name" style="height: 180px; object-fit: cover;" />
+                        }
+                        else
+                        {
+                            <div class="bg-light d-flex align-items-center justify-content-center text-secondary" style="height: 180px;">
+                                <i class="bi @GetTypeIcon(resource.Type) display-3"></i>
+                            </div>
+                        }
+
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="card-title mb-0">@resource.Name</h5>
+                                <span class="badge @GetTypeBadgeClass(resource.Type)">@resource.Type</span>
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(resource.Description))
+                            {
+                                <p class="card-text text-muted small">@resource.Description</p>
+                            }
+
+                            <ul class="list-unstyled small mb-3">
+                                @if (!string.IsNullOrWhiteSpace(resource.Identifier))
+                                {
+                                    <li><i class="bi bi-hash text-primary me-1"></i><strong>ID:</strong> @resource.Identifier</li>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(resource.Location))
+                                {
+                                    <li><i class="bi bi-geo-alt text-primary me-1"></i><strong>Location:</strong> @resource.Location</li>
+                                }
+                                @if (resource.Capacity.HasValue)
+                                {
+                                    <li><i class="bi bi-people text-primary me-1"></i><strong>Capacity:</strong> @resource.Capacity</li>
+                                }
+                            </ul>
+
+                            <!-- Operating Hours Summary -->
+                            <div class="mt-auto">
+                                <details class="mb-3">
+                                    <summary class="small fw-semibold text-primary" style="cursor: pointer;">
+                                        <i class="bi bi-clock me-1"></i>Operating Hours
+                                    </summary>
+                                    <ul class="list-group list-group-flush small mt-2 border rounded">
+                                        @foreach (var oh in resource.OperatingHours)
+                                        {
+                                            <li class="list-group-item d-flex justify-content-between py-1 px-2">
+                                                <span>@oh.DayOfWeek</span>
+                                                @if (oh.IsClosed)
+                                                {
+                                                    <span class="text-danger">Closed</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>@oh.OpenTime.ToString("HH:mm") - @oh.CloseTime.ToString("HH:mm")</span>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                </details>
+
+                                <a href="/calendar?resourceId=@resource.Id" class="btn btn-primary w-100">
+                                    <i class="bi bi-calendar-plus me-1"></i>Book in Calendar
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<ResourceDto> _resources = [];
+    private string _searchFilter = string.Empty;
+    private string _selectedTypeFilter = string.Empty;
+    private bool _isLoading = true;
+
+    private IEnumerable<ResourceDto> FilteredResources => _resources
+        .Where(r => string.IsNullOrEmpty(_selectedTypeFilter) || r.Type.ToString() == _selectedTypeFilter)
+        .Where(r => string.IsNullOrWhiteSpace(_searchFilter)
+            || r.Name.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase)
+            || (r.Location?.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (r.Identifier?.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _resources = await ResourceService.GetAllResourcesAsync(activeOnly: true);
+        _isLoading = false;
+    }
+
+    private static string GetTypeBadgeClass(ResourceType type) => type switch
+    {
+        ResourceType.Room => "bg-primary",
+        ResourceType.Equipment => "bg-info text-dark",
+        ResourceType.Vehicle => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+
+    private static string GetTypeIcon(ResourceType type) => type switch
+    {
+        ResourceType.Room => "bi-door-open",
+        ResourceType.Equipment => "bi-tools",
+        ResourceType.Vehicle => "bi-car-front",
+        _ => "bi-box"
+    };
+}

@@ -41,6 +41,7 @@ builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
 
 builder.Services.AddScoped<IAuthService, ServerAuthService>();
 builder.Services.AddScoped<IUserService, ServerUserService>();
+builder.Services.AddScoped<IResourceService, ServerResourceService>();
 
 builder.Services.AddScoped<ToastService>();
 

@@ -6,6 +6,7 @@
 @using BL_Reservation.Shared.DTOs.Auth
 @using BL_Reservation.Shared.DTOs.Users
 @using BL_Reservation.Shared.DTOs.Address
+@using BL_Reservation.Shared.DTOs.Resources
 @using BL_Reservation.Shared.Enums
 @using BL_Reservation.Shared.Interfaces
 @using BL_Reservation.Client.Components
@@ -22,6 +23,7 @@
 @inject IAuthService AuthService
 @inject IUserService UserService
 @inject IAddressService AddressService
+@inject IResourceService ResourceService
 @inject AuthenticationStateProvider AuthStateProvider
 @inject NavigationManager Nav
 @inject ToastService ToastService

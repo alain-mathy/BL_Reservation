@@ -1,0 +1,382 @@
+﻿@page "/admin/resources-management"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@attribute [Authorize(Roles = nameof(UserRole.Admin))]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using BL_Reservation.Shared.DTOs.Resources
+@using BL_Reservation.Shared.Enums
+@using BL_Reservation.Shared.Interfaces
+@inject IResourceService ResourceService
+@inject ToastService ToastService
+
+<PageTitle>Manage Resources</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <h2 class="mb-0">Manage Resources</h2>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <input type="search"
+                   class="form-control w-auto"
+                   placeholder="Search name, location..."
+                   @bind="_searchFilter"
+                   @bind:event="oninput" />
+
+            <select class="form-select w-auto" @bind="_selectedTypeFilter">
+                <option value="">All Types</option>
+                @foreach (var type in Enum.GetValues<ResourceType>())
+                {
+                    <option value="@type.ToString()">@type</option>
+                }
+            </select>
+
+            <div class="form-check form-switch d-flex align-items-center ms-2">
+                <input class="form-check-input me-2" type="checkbox" id="showInactive" @bind="_showInactive" />
+                <label class="form-check-label text-nowrap" for="showInactive">Show Inactive</label>
+            </div>
+
+            <button type="button" class="btn btn-primary ms-2" @onclick="OpenCreateModal">
+                <i class="bi bi-plus-lg me-1"></i>New Resource
+            </button>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <QuickGrid Items="@FilteredResources" Pagination="@_pagination" Class="table table-hover align-middle mb-0">
+                    <PropertyColumn Property="@(r => r.Id)" Title="ID" Sortable="true" />
+                    <PropertyColumn Property="@(r => r.Name)" Title="Name" Sortable="true" />
+
+                    <TemplateColumn Title="Type" Sortable="true" SortBy="@(GridSort<ResourceDto>.ByAscending(r => r.Type))">
+                        <span class="badge @GetTypeBadgeClass(context.Type)">
+                            <i class="bi @GetTypeIcon(context.Type) me-1"></i>@context.Type
+                        </span>
+                    </TemplateColumn>
+
+                    <PropertyColumn Property="@(r => r.Identifier)" Title="Identifier" Sortable="true" />
+                    <PropertyColumn Property="@(r => r.Location)" Title="Location" Sortable="true" />
+                    <PropertyColumn Property="@(r => r.Capacity)" Title="Capacity" Sortable="true" />
+
+                    <TemplateColumn Title="Status">
+                        @if (context.IsActive)
+                        {
+                            <span class="badge bg-success">Active</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Inactive</span>
+                        }
+                    </TemplateColumn>
+
+                    <TemplateColumn Title="Actions">
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OpenEditModal(context)">
+                                <i class="bi bi-pencil me-1"></i>Edit
+                            </button>
+                            <button type="button"
+                                    class="btn btn-sm @(context.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                    @onclick="() => HandleToggleStatusAsync(context.Id)">
+                                <i class="bi @(context.IsActive ? "bi-pause-circle" : "bi-play-circle") me-1"></i>
+                                @(context.IsActive ? "Deactivate" : "Activate")
+                            </button>
+                        </div>
+                    </TemplateColumn>
+                </QuickGrid>
+            </div>
+            <div class="card-footer">
+                <Paginator State="@_pagination" />
+            </div>
+        </div>
+    }
+</div>
+<!-- Create / Edit Resource Modal -->
+@if (_isModalOpen)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(_editingResourceId.HasValue ? "Edit Resource" : "Create New Resource")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
+                </div>
+
+                <EditForm Model="_formModel" OnValidSubmit="HandleSaveResourceAsync">
+                    <div class="modal-body">
+                        <DataAnnotationsValidator />
+
+                        <div class="row mb-3">
+                            <div class="col-md-8">
+                                <label class="form-label">Name *</label>
+                                <InputText class="form-control" @bind-Value="_formModel.Name" placeholder="e.g., Conference Room A, Van #1" />
+                                <ValidationMessage For="@(() => _formModel.Name)" class="text-danger small" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Type *</label>
+                                <InputSelect class="form-select" @bind-Value="_formModel.Type">
+                                    @foreach (var type in Enum.GetValues<ResourceType>())
+                                    {
+                                        <option value="@type">@type</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <InputTextArea class="form-control" rows="2" @bind-Value="_formModel.Description" />
+                            <ValidationMessage For="@(() => _formModel.Description)" class="text-danger small" />
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Identifier (Plate / Room #)</label>
+                                <InputText class="form-control" @bind-Value="_formModel.Identifier" placeholder="e.g., B-102, 1-ABC-123" />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label">Location</label>
+                                <InputText class="form-control" @bind-Value="_formModel.Location" placeholder="e.g., Building B, 1st Floor" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Capacity</label>
+                                <InputNumber class="form-control" @bind-Value="_formModel.Capacity" />
+                                <ValidationMessage For="@(() => _formModel.Capacity)" class="text-danger small" />
+                            </div>
+                        </div>
+
+                        <div class="row mb-3 align-items-end">
+                            <div class="col-md-8">
+                                <label class="form-label">Image URL</label>
+                                <InputText class="form-control" @bind-Value="_formModel.ImageUrl" />
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check form-switch mb-2">
+                                    <InputCheckbox class="form-check-input" id="resourceActive" @bind-Value="_formModel.IsActive" />
+                                    <label class="form-check-label" for="resourceActive">Active for booking</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="my-3" />
+                        <h6 class="fw-bold mb-3">Operating Hours</h6>
+
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Day</th>
+                                        <th style="width: 110px;">Status</th>
+                                        <th>Open Time</th>
+                                        <th>Close Time</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var schedule in _formModel.OperatingHours)
+                                    {
+                                        <tr class="@(schedule.IsClosed ? "table-secondary text-muted" : "")">
+                                            <td class="fw-semibold">@schedule.DayOfWeek</td>
+                                            <td>
+                                                <div class="form-check form-switch mb-0">
+                                                    <input class="form-check-input"
+                                                           type="checkbox"
+                                                           checked="@(!schedule.IsClosed)"
+                                                           @onchange="@(e => schedule.IsClosed = !(bool)(e.Value ?? false))" />
+                                                    <label class="form-check-label small">
+                                                        @(schedule.IsClosed ? "Closed" : "Open")
+                                                    </label>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <input type="time"
+                                                       class="form-control form-control-sm"
+                                                       value="@schedule.OpenTime.ToString("HH:mm")"
+                                                       disabled="@schedule.IsClosed"
+                                                       @onchange="@(e => UpdateTime(e, t => schedule.OpenTime = t))" />
+                                            </td>
+                                            <td>
+                                                <input type="time"
+                                                       class="form-control form-control-sm"
+                                                       value="@schedule.CloseTime.ToString("HH:mm")"
+                                                       disabled="@schedule.IsClosed"
+                                                       @onchange="@(e => UpdateTime(e, t => schedule.CloseTime = t))" />
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@_isSaving">
+                            @(_isSaving ? "Saving..." : "Save Resource")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<ResourceDto> _resources = [];
+    private readonly PaginationState _pagination = new() { ItemsPerPage = int.MaxValue };
+    private string _searchFilter = string.Empty;
+    private string _selectedTypeFilter = string.Empty;
+    private bool _showInactive = true;
+    private bool _isLoading = true;
+
+    private bool _isModalOpen;
+    private bool _isSaving;
+    private int? _editingResourceId;
+    private CreateOrUpdateResourceDto _formModel = new();
+
+    private IQueryable<ResourceDto> FilteredResources => _resources
+        .Where(r => _showInactive || r.IsActive)
+        .Where(r => string.IsNullOrEmpty(_selectedTypeFilter) || r.Type.ToString() == _selectedTypeFilter)
+        .Where(r => string.IsNullOrWhiteSpace(_searchFilter)
+            || r.Name.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase)
+            || (r.Location?.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (r.Identifier?.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase) ?? false))
+        .AsQueryable();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadResourcesAsync();
+    }
+
+    private async Task LoadResourcesAsync()
+    {
+        _isLoading = true;
+        _resources = await ResourceService.GetAllResourcesAsync();
+        _isLoading = false;
+    }
+
+    private void OpenCreateModal()
+    {
+        _editingResourceId = null;
+        _formModel = new CreateOrUpdateResourceDto();
+        _isModalOpen = true;
+    }
+
+    private void OpenEditModal(ResourceDto resource)
+    {
+        _editingResourceId = resource.Id;
+        _formModel = new CreateOrUpdateResourceDto
+        {
+            Name = resource.Name,
+            Description = resource.Description,
+            Type = resource.Type,
+            ImageUrl = resource.ImageUrl,
+            Capacity = resource.Capacity,
+            Location = resource.Location,
+            Identifier = resource.Identifier,
+            IsActive = resource.IsActive,
+            OperatingHours = resource.OperatingHours.Any()
+                ? resource.OperatingHours.Select(oh => new ResourceOperatingHoursDto
+                {
+                    Id = oh.Id,
+                    DayOfWeek = oh.DayOfWeek,
+                    OpenTime = oh.OpenTime,
+                    CloseTime = oh.CloseTime,
+                    IsClosed = oh.IsClosed
+                }).ToList()
+                : CreateOrUpdateResourceDto.CreateDefaultSchedule()
+        };
+        _isModalOpen = true;
+    }
+
+    private void CloseModal()
+    {
+        _isModalOpen = false;
+    }
+
+    private static void UpdateTime(ChangeEventArgs e, Action<TimeOnly> setter)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), out var parsedTime))
+        {
+            setter(parsedTime);
+        }
+    }
+
+    private async Task HandleSaveResourceAsync()
+    {
+        foreach (var day in _formModel.OperatingHours.Where(d => !d.IsClosed))
+        {
+            if (day.OpenTime >= day.CloseTime)
+            {
+                ToastService.ShowError($"Invalid hours for {day.DayOfWeek}: Open time must be earlier than close time.");
+                return;
+            }
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            if (_editingResourceId.HasValue)
+            {
+                var updated = await ResourceService.UpdateResourceAsync(_editingResourceId.Value, _formModel);
+                if (updated)
+                {
+                    ToastService.ShowSuccess("Resource updated successfully.");
+                    CloseModal();
+                    await LoadResourcesAsync();
+                }
+                else
+                {
+                    ToastService.ShowError("Failed to update resource.");
+                }
+            }
+            else
+            {
+                await ResourceService.CreateResourceAsync(_formModel);
+                ToastService.ShowSuccess("Resource created successfully.");
+                CloseModal();
+                await LoadResourcesAsync();
+            }
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task HandleToggleStatusAsync(int id)
+    {
+        var success = await ResourceService.ToggleResourceStatusAsync(id);
+        if (success)
+        {
+            ToastService.ShowSuccess("Resource status updated.");
+            await LoadResourcesAsync();
+        }
+        else
+        {
+            ToastService.ShowError("Failed to update resource status.");
+        }
+    }
+
+    private static string GetTypeBadgeClass(ResourceType type) => type switch
+    {
+        ResourceType.Room => "bg-primary",
+        ResourceType.Equipment => "bg-info text-dark",
+        ResourceType.Vehicle => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+
+    private static string GetTypeIcon(ResourceType type) => type switch
+    {
+        ResourceType.Room => "bi-door-open",
+        ResourceType.Equipment => "bi-tools",
+        ResourceType.Vehicle => "bi-car-front",
+        _ => "bi-box"
+    };
+}
