@@ -1,4 +1,4 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
+﻿@* <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="">BL_Reservation</a>
     </div>
@@ -28,3 +28,106 @@
     </nav>
 </div>
 
+ *@
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using BL_Reservation.Shared.Enums
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="">
+            <i class="bi bi-calendar2-week-fill"></i>
+            <span>ResourceBooking</span>
+        </a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="CollapseNavMenu">
+    <nav class="flex-column">
+        <!-- Public / Common Link -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link d-flex align-items-center gap-2" href="" Match="NavLinkMatch.All">
+                <i class="bi bi-house-door-fill"></i>
+                <span>Home</span>
+            </NavLink>
+        </div>
+
+        <!-- Authenticated Users (User & Admin) -->
+        <AuthorizeView>
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link d-flex align-items-center gap-2" href="calendar">
+                        <i class="bi bi-calendar3"></i>
+                        <span>Calendar</span>
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link d-flex align-items-center gap-2" href="resources">
+                        <i class="bi bi-box-seam"></i>
+                        <span>Resources</span>
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link d-flex align-items-center gap-2" href="my-reservations">
+                        <i class="bi bi-bookmark-check"></i>
+                        <span>My Bookings</span>
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <!-- Admin Section -->
+        <AuthorizeView Roles="@nameof(UserRole.Admin)">
+            <Authorized>
+                <hr class="text-white-50 mx-3 my-2" />
+                <div class="px-3 mb-1">
+                    <small class="text-uppercase text-white-50 fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">
+                        Administration
+                    </small>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link d-flex align-items-center gap-2" href="admin/resources">
+                        <i class="bi bi-gear-wide-connected"></i>
+                        <span>Manage Resources</span>
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link d-flex align-items-center gap-2" href="admin/reservations">
+                        <i class="bi bi-list-check"></i>
+                        <span>All Bookings</span>
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link d-flex align-items-center gap-2" href="/admin/users-management">
+                        <i class="bi bi-people-fill"></i>
+                        <span>Users</span>
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+    </nav>
+</div>
+
+@code {
+    private bool _collapseNavMenu = true;
+
+    private string? NavMenuCssClass => _collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu()
+    {
+        _collapseNavMenu = !_collapseNavMenu;
+    }
+
+    private void CollapseNavMenu()
+    {
+        _collapseNavMenu = true;
+    }
+}

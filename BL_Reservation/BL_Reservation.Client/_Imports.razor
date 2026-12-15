@@ -1,9 +1,28 @@
 ﻿@using System.Net.Http
 @using System.Net.Http.Json
+@using System.Security.Claims
+@using BL_Reservation.Client
+@using BL_Reservation.Client.Services
+@using BL_Reservation.Shared.DTOs.Auth
+@using BL_Reservation.Shared.DTOs.Users
+@using BL_Reservation.Shared.DTOs.Address
+@using BL_Reservation.Shared.Enums
+@using BL_Reservation.Shared.Interfaces
+@using BL_Reservation.Client.Components
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.QuickGrid
 @using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.AspNetCore.Components.Web
-@using static Microsoft.AspNetCore.Components.Web.RenderMode
 @using Microsoft.AspNetCore.Components.Web.Virtualization
 @using Microsoft.JSInterop
-@using BL_Reservation.Client
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+@inject IAuthService AuthService
+@inject IUserService UserService
+@inject IAddressService AddressService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Nav
+@inject ToastService ToastService
+@inject IJSRuntime JS

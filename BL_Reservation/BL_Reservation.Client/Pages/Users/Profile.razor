@@ -1,0 +1,213 @@
+﻿@page "/profile"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@attribute [Authorize]
+
+<PageTitle>My Profile</PageTitle>
+
+<div class="container mt-4">
+    <h2 class="mb-4">My Profile</h2>
+
+    @if (_isLoading)
+    {
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    }
+    else if (_user is not null)
+    {
+        <div class="row">
+            <!-- Profile Information -->
+            <div class="col-md-7 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-header">
+                        <h5 class="mb-0">Personal Details</h5>
+                    </div>
+                    <div class="card-body">
+                        <EditForm Model="_profileModel" OnValidSubmit="HandleUpdateProfileAsync">
+                            <DataAnnotationsValidator />
+
+                            <div class="mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="text" class="form-control" value="@_user.Email" disabled />
+                            </div>
+
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">First Name</label>
+                                    <InputText class="form-control" @bind-Value="_profileModel.FirstName" />
+                                    <ValidationMessage For="@(() => _profileModel.FirstName)" class="text-danger small" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Last Name</label>
+                                    <InputText class="form-control" @bind-Value="_profileModel.LastName" />
+                                    <ValidationMessage For="@(() => _profileModel.LastName)" class="text-danger small" />
+                                </div>
+                            </div>
+
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Date of Birth</label>
+                                    <InputDate class="form-control" @bind-Value="_profileModel.DateOfBirth" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Avatar URL</label>
+                                    <InputText class="form-control" @bind-Value="_profileModel.ImageUrl" />
+                                </div>
+                            </div>
+                             
+                            <hr class="my-3" />
+                            <h5 class="text-secondary border-bottom pb-2 my-4 fw-bold">Address Details (Optional)</h5>
+                            <!-- PREDICTIVE ADDRESS SEARCH FIELD -->
+                            <div class="mb-4 position-relative">
+                                <AddressAutocomplete Label="Search your address (Auto-complete)"
+                                                     Placeholder="Start typing to update your address (e.g., 10 Rue de la Paix)..."
+                                                     DefaultValue="@_initialAddressQuery"
+                                                     OnAddressSelected="HandleAddressMapping" />
+                            </div>
+
+                            <div class="row mb-3">
+                                <div class="col-md-9">
+                                    <label class="form-label">Street</label>
+                                    <InputText class="form-control" @bind-Value="_profileModel.Street" />
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Number</label>
+                                    <InputText class="form-control" @bind-Value="_profileModel.HouseNumber" />
+                                </div>
+                            </div>
+
+                            <div class="row mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label">Postal Code</label>
+                                    <InputText class="form-control" @bind-Value="_profileModel.PostalCode" />
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label">City</label>
+                                    <InputText class="form-control" @bind-Value="_profileModel.City" />
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                        </EditForm>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Change Password -->
+            <div class="col-md-5 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-header">
+                        <h5 class="mb-0">Change Password</h5>
+                    </div>
+                    <div class="card-body">
+                        <EditForm Model="_passwordModel" OnValidSubmit="HandleChangePasswordAsync">
+                            <DataAnnotationsValidator />
+
+                            <div class="mb-3">
+                                <label class="form-label">Current Password</label>
+                                <InputText type="password" class="form-control" @bind-Value="_passwordModel.CurrentPassword" />
+                                <ValidationMessage For="@(() => _passwordModel.CurrentPassword)" class="text-danger small" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">New Password</label>
+                                <InputText type="password" class="form-control" @bind-Value="_passwordModel.NewPassword" />
+                                <ValidationMessage For="@(() => _passwordModel.NewPassword)" class="text-danger small" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Confirm New Password</label>
+                                <InputText type="password" class="form-control" @bind-Value="_passwordModel.ConfirmNewPassword" />
+                                <ValidationMessage For="@(() => _passwordModel.ConfirmNewPassword)" class="text-danger small" />
+                            </div>
+
+                            <button type="submit" class="btn btn-warning">Update Password</button>
+                        </EditForm>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private UserDto? _user;
+    private UpdateUserProfileDto _profileModel = new();
+    private ChangePasswordDto _passwordModel = new();
+
+    private bool _isLoading = true;
+    private bool _profileSuccess;
+    private bool _passwordSuccess;
+    private string _initialAddressQuery = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userIdClaim = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (int.TryParse(userIdClaim, out int userId))
+        {
+            _user = await UserService.GetUserByIdAsync(userId);
+            if (_user is not null)
+            {
+                _profileModel = new UpdateUserProfileDto
+                {
+                    FirstName = _user.FirstName,
+                    LastName = _user.LastName,
+                    ImageUrl = _user.ImageUrl,
+                    DateOfBirth = _user.DateOfBirth,
+                    Street = _user.Street,
+                    HouseNumber = _user.HouseNumber,
+                    PostalCode = _user.PostalCode,
+                    City = _user.City
+                };
+            }
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task HandleUpdateProfileAsync()
+    {
+        if (_user is null) return;
+
+        _profileSuccess = await UserService.UpdateProfileAsync(_user.Id, _profileModel);
+        if (_profileSuccess)
+        {
+            ToastService.ShowSuccess("Profile updated successfully.");
+        }
+        else
+        {
+            ToastService.ShowError("Failed to update profile.");
+        }
+    }
+
+    private async Task HandleChangePasswordAsync()
+    {
+        if (_user is null) return;
+
+        _passwordSuccess = await UserService.ChangePasswordAsync(_user.Id, _passwordModel);
+        if (_passwordSuccess)
+        {
+            ToastService.ShowSuccess("Password changed successfully.");
+            _passwordModel = new ChangePasswordDto();
+        }
+        else
+        {
+            ToastService.ShowError("Failed to change password. Check your current password.");
+        }
+    }
+
+    /// <summary>
+    /// Event callback method executed when an address item layout is chosen from the auto-complete dropdown.
+    /// Maps properties directly onto the local user database tracker model reference.
+    /// </summary>
+    /// <param name="selectedAddress">The structural address DTO layer object resolved by the remote proxy engine.</param>
+    private void HandleAddressMapping(ProxyAddressItem selectedAddress)
+    {
+        _profileModel.Street = selectedAddress.Street;
+        _profileModel.HouseNumber = selectedAddress.HouseNumber;
+        _profileModel.PostalCode = selectedAddress.PostalCode;
+        _profileModel.City = selectedAddress.City;
+    }
+}

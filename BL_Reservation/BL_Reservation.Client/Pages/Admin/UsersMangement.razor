@@ -1,0 +1,115 @@
+﻿@page "/admin/users-management"
+@rendermode InteractiveAuto
+@attribute [Authorize(Roles = nameof(UserRole.Admin))]
+
+<PageTitle>Users Management</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Users Management</h2>
+        <div class="d-flex gap-2">
+            <input type="search" class="form-control" placeholder="Search name or email..." @bind="_searchFilter" @bind:event="oninput" />
+            <div class="form-check form-switch d-flex align-items-center ms-2">
+                <input class="form-check-input me-2" type="checkbox" id="showDeleted" @bind="_showDeleted" />
+                <label class="form-check-label text-nowrap" for="showDeleted">Show Deleted</label>
+            </div>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <QuickGrid Items="@FilteredUsers" Pagination="@_pagination" Class="table table-hover align-middle mb-0">
+                    <PropertyColumn Property="@(u => u.Id)" Title="ID" Sortable="true" />
+                    <PropertyColumn Property="@(u => u.FullName)" Title="Name" Sortable="true" />
+                    <PropertyColumn Property="@(u => u.Email)" Title="Email" Sortable="true" />
+                    <TemplateColumn Title="Role" Sortable="true" SortBy="@(GridSort<UserDto>.ByAscending(u => u.RoleName))">
+                        <span class="badge @(context.RoleName == nameof(UserRole.Admin) ? "bg-danger" : "bg-secondary")">
+                            @context.RoleName
+                        </span>
+                    </TemplateColumn>
+                    <TemplateColumn Title="Email Confirmed">
+                        @if (context.IsEmailConfirmed)
+                        {
+                            <span class="badge bg-success">Yes</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark">Pending</span>
+                        }
+                    </TemplateColumn>
+                    <TemplateColumn Title="Status">
+                        @if (context.IsDeleted)
+                        {
+                            <span class="badge bg-dark">Deleted</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-primary">Active</span>
+                        }
+                    </TemplateColumn>
+                    <PropertyColumn Property="@(u => u.LastLogin)" Title="Last Login" Format="yyyy-MM-dd HH:mm" Sortable="true" />
+                    <TemplateColumn Title="Actions">
+                        @if (!context.IsDeleted && context.RoleName != nameof(UserRole.Admin))
+                        {
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => ConfirmDeleteAsync(context.Id)">
+                                Delete
+                            </button>
+                        }
+                    </TemplateColumn>
+                </QuickGrid>
+            </div>
+            <div class="card-footer">
+                <Paginator State="@_pagination" />
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<UserDto> _users = [];
+    private readonly PaginationState _pagination = new() { ItemsPerPage = int.MaxValue };
+    private string _searchFilter = string.Empty;
+    private bool _showDeleted = true;
+    private bool _isLoading = true;
+
+    private IQueryable<UserDto> FilteredUsers => _users
+        .Where(u => _showDeleted || !u.IsDeleted)
+        .Where(u => string.IsNullOrWhiteSpace(_searchFilter)
+            || u.FullName.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase)
+            || u.Email.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase))
+        .AsQueryable();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsersAsync();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        _isLoading = true;
+        _users = await UserService.GetAllUsersAsync();
+        _isLoading = false;
+    }
+
+    private async Task ConfirmDeleteAsync(int userId)
+    {
+        var success = await UserService.DeleteUserAsync(userId);
+        if (success)
+        {
+            ToastService.ShowSuccess("User deleted successfully.");
+            await LoadUsersAsync();
+        }
+        else
+        {
+            ToastService.ShowError("Failed to delete user.");
+        }
+    }
+}
