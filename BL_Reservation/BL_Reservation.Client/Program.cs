@@ -14,9 +14,10 @@ builder.Services.AddSingleton<AuthenticationStateProvider, PersistentClientAuthe
 
 builder.Services.AddScoped<IAuthService, ClientAuthService>();
 builder.Services.AddScoped<IUserService, ClientUserService>();
+builder.Services.AddScoped<IResourceService, ClientResourceService>();
+builder.Services.AddScoped<IReservationService, ClientReservationService>();
 
 builder.Services.AddScoped<ToastService>();
 builder.Services.AddScoped<IAddressService, ClientAddressService>();
-builder.Services.AddScoped<IResourceService, ClientResourceService>();
 
 await builder.Build().RunAsync();

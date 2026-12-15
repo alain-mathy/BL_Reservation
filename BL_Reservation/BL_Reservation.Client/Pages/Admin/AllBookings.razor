@@ -1,0 +1,135 @@
+﻿@page "/admin/reservations"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@attribute [Authorize(Roles = nameof(UserRole.Admin))]
+
+<PageTitle>All Bookings</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <h2 class="mb-0">All Bookings</h2>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <input type="search"
+                   class="form-control w-auto"
+                   placeholder="Search title, resource, user..."
+                   @bind="_searchFilter"
+                   @bind:event="oninput" />
+
+            <select class="form-select w-auto" @bind="_selectedStatusFilter">
+                <option value="">All Statuses</option>
+                @foreach (var status in Enum.GetValues<ReservationStatus>())
+                {
+                    <option value="@status.ToString()">@status</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <QuickGrid Items="@FilteredBookings" Pagination="@_pagination" Class="table table-hover align-middle mb-0">
+                    <PropertyColumn Property="@(r => r.Id)" Title="ID" Sortable="true" />
+                    <PropertyColumn Property="@(r => r.ResourceName)" Title="Resource" Sortable="true" />
+                    <PropertyColumn Property="@(r => r.Title)" Title="Title" Sortable="true" />
+                    <PropertyColumn Property="@(r => r.UserFullName)" Title="User" Sortable="true" />
+                    <PropertyColumn Property="@(r => r.StartTime)" Title="Start" Format="yyyy-MM-dd HH:mm" Sortable="true" />
+                    <PropertyColumn Property="@(r => r.EndTime)" Title="End" Format="HH:mm" />
+
+                    <TemplateColumn Title="Status" Sortable="true" SortBy="@(GridSort<ReservationDto>.ByAscending(r => r.Status))">
+                        <span class="badge @GetStatusBadgeClass(context.Status)">
+                            @context.Status
+                        </span>
+                    </TemplateColumn>
+
+                    <TemplateColumn Title="Actions">
+                        <div class="d-flex gap-1">
+                            @if (context.Status == ReservationStatus.Pending)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-success"
+                                        @onclick="() => HandleStatusChangeAsync(context.Id, ReservationStatus.Confirmed)">
+                                    Approve
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => HandleStatusChangeAsync(context.Id, ReservationStatus.Rejected)">
+                                    Reject
+                                </button>
+                            }
+                            else if (context.Status == ReservationStatus.Confirmed)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => HandleStatusChangeAsync(context.Id, ReservationStatus.Cancelled)">
+                                    Cancel
+                                </button>
+                            }
+                        </div>
+                    </TemplateColumn>
+                </QuickGrid>
+            </div>
+            <div class="card-footer">
+                <Paginator State="@_pagination" />
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<ReservationDto> _bookings = [];
+    private readonly PaginationState _pagination = new() { ItemsPerPage = int.MaxValue };
+    private string _searchFilter = string.Empty;
+    private string _selectedStatusFilter = string.Empty;
+    private bool _isLoading = true;
+
+    private IQueryable<ReservationDto> FilteredBookings => _bookings
+        .Where(b => string.IsNullOrEmpty(_selectedStatusFilter) || b.Status.ToString() == _selectedStatusFilter)
+        .Where(b => string.IsNullOrWhiteSpace(_searchFilter)
+            || b.Title.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase)
+            || b.ResourceName.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase)
+            || b.UserFullName.Contains(_searchFilter, StringComparison.OrdinalIgnoreCase))
+        .AsQueryable();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBookingsAsync();
+    }
+
+    private async Task LoadBookingsAsync()
+    {
+        _isLoading = true;
+        _bookings = await ReservationService.GetAllReservationsAsync();
+        _isLoading = false;
+    }
+
+    private async Task HandleStatusChangeAsync(int id, ReservationStatus newStatus)
+    {
+        var success = await ReservationService.UpdateReservationStatusAsync(id, newStatus);
+        if (success)
+        {
+            ToastService.ShowSuccess($"Booking status updated to {newStatus}.");
+            await LoadBookingsAsync();
+        }
+        else
+        {
+            ToastService.ShowError("Failed to update booking status.");
+        }
+    }
+
+    private static string GetStatusBadgeClass(ReservationStatus status) => status switch
+    {
+        ReservationStatus.Confirmed => "bg-success",
+        ReservationStatus.Pending => "bg-warning text-dark",
+        ReservationStatus.Cancelled => "bg-secondary",
+        ReservationStatus.Rejected => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

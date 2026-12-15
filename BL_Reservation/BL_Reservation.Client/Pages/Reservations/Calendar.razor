@@ -1,0 +1,576 @@
+﻿@page "/calendar"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@attribute [Authorize]
+
+<PageTitle>Interactive Calendar</PageTitle>
+
+<div class="container-fluid mt-4 px-4">
+    <!-- Toolbar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <h2 class="mb-0 me-3">Schedule Calendar</h2>
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="PreviousWeekAsync">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" @onclick="GoToCurrentWeekAsync">
+                    Today
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="NextWeekAsync">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+            <span class="fw-bold text-primary ms-2">
+                @_weekStart.ToString("MMM dd") – @_weekStart.AddDays(6).ToString("MMM dd, yyyy")
+            </span>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <select class="form-select w-auto" value="@_selectedResourceId" @onchange="OnResourceFilterChangedAsync">
+                <option value="0">All Active Resources</option>
+                @foreach (var res in _resources)
+                {
+                    <option value="@res.Id">[@res.Type] @res.Name</option>
+                }
+            </select>
+
+            <button type="button" class="btn btn-primary" @onclick="() => OpenCreateModal(DateTime.Today.AddHours(9))">
+                <i class="bi bi-plus-lg me-1"></i>New Booking
+            </button>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle text-center mb-0" style="table-layout: fixed; min-width: 900px;">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 80px;">Time</th>
+                            @for (int i = 0; i < 7; i++)
+                            {
+                                var day = _weekStart.AddDays(i);
+                                bool isToday = day.Date == DateTime.Today;
+                                <th class="@(isToday ? "bg-primary text-white" : "")">
+                                    <div>@day.ToString("ddd")</div>
+                                    <div class="small fw-normal">@day.ToString("dd/MM")</div>
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int hour = 7; hour <= 20; hour++)
+                        {
+                            int currentHour = hour;
+                            <tr>
+                                <td class="fw-semibold text-muted small bg-light">
+                                    @($"{currentHour:00}:00")
+                                </td>
+
+                                @for (int dayOffset = 0; dayOffset < 7; dayOffset++)
+                                {
+                                    var cellDate = _weekStart.AddDays(dayOffset);
+                                    var cellStart = cellDate.AddHours(currentHour);
+                                    var cellEnd = cellStart.AddHours(1);
+                                    bool isClosed = IsSlotClosedForSelectedResource(cellDate.DayOfWeek, currentHour);
+                                    var cellBookings = GetBookingsForSlot(cellStart, cellEnd);
+
+                                    <td class="p-1 align-top @(isClosed ? "bg-secondary bg-opacity-10" : "")"
+                                        style="height: 64px; cursor: @(isClosed ? "not-allowed" : "pointer");"
+                                        @onclick="() => HandleCellClick(cellStart, isClosed, cellBookings.Any())">
+
+                                        @foreach (var booking in cellBookings)
+                                        {
+                                            <div class="badge d-block text-start text-truncate mb-1 p-1 @GetBookingBadgeClass(booking)"
+                                                 style="cursor: pointer; font-size: 0.75rem;"
+                                                 title="@($"{booking.Title} ({booking.ResourceName}) - {booking.StartTime:HH:mm} to {booking.EndTime:HH:mm}")"
+                                                 @onclick:stopPropagation="true"
+                                                 @onclick="() => OpenDetailsModal(booking)">
+                                                <div class="fw-bold text-truncate">
+                                                    @if (booking.RecurrenceRuleId.HasValue)
+                                                    {
+                                                        <i class="bi bi-arrow-repeat me-1"></i>
+                                                    }
+                                                    @booking.Title
+                                                </div>
+                                                <div class="small opacity-75 text-truncate">
+                                                    @booking.StartTime.ToString("HH:mm")-@booking.EndTime.ToString("HH:mm") · @booking.ResourceName
+                                                </div>
+                                            </div>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Create Booking Modal -->
+@if (_isCreateModalOpen)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">New Resource Booking</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseCreateModal"></button>
+                </div>
+
+                <EditForm Model="_createModel" OnValidSubmit="HandleCreateBookingAsync">
+                    <div class="modal-body">
+                        <DataAnnotationsValidator />
+
+                        @if (_conflictErrors.Any())
+                        {
+                            <div class="alert alert-danger">
+                                <div class="fw-bold mb-1">
+                                    <i class="bi bi-exclamation-triangle-fill me-1"></i>Unable to complete booking:
+                                </div>
+                                <ul class="mb-0 small">
+                                    @foreach (var err in _conflictErrors)
+                                    {
+                                        <li>@err</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Resource *</label>
+                                <InputSelect class="form-select" @bind-Value="_createModel.ResourceId">
+                                    <option value="0">-- Select a resource --</option>
+                                    @foreach (var res in _resources)
+                                    {
+                                        <option value="@res.Id">[@res.Type] @res.Name</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => _createModel.ResourceId)" class="text-danger small" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Title / Purpose *</label>
+                                <InputText class="form-control" @bind-Value="_createModel.Title" placeholder="e.g., Team Sprint Review" />
+                                <ValidationMessage For="@(() => _createModel.Title)" class="text-danger small" />
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Date *</label>
+                                <input type="date"
+                                       class="form-control"
+                                       value="@_bookingDate.ToString("yyyy-MM-dd")"
+                                       @onchange="OnBookingDateChanged" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Start Time *</label>
+                                <input type="time"
+                                       class="form-control"
+                                       value="@_bookingStartTime.ToString("HH:mm")"
+                                       @onchange="@(e => UpdateTime(e, t => _bookingStartTime = t))" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">End Time *</label>
+                                <input type="time"
+                                       class="form-control"
+                                       value="@_bookingEndTime.ToString("HH:mm")"
+                                       @onchange="@(e => UpdateTime(e, t => _bookingEndTime = t))" />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Notes (Optional)</label>
+                            <InputTextArea class="form-control" rows="2" @bind-Value="_createModel.Notes" />
+                        </div>
+
+                        <hr class="my-3" />
+
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="isRecurringSwitch"
+                                   checked="@_createModel.IsRecurring"
+                                   @onchange="OnRecurringToggle" />
+                            <label class="form-check-label fw-semibold" for="isRecurringSwitch">
+                                <i class="bi bi-arrow-repeat me-1"></i>Recurring Booking
+                            </label>
+                        </div>
+
+                        @if (_createModel.IsRecurring && _createModel.Recurrence is not null)
+                        {
+                            <div class="card bg-light border-0 p-3">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-semibold">Frequency</label>
+                                        <InputSelect class="form-select form-select-sm" @bind-Value="_createModel.Recurrence.Frequency">
+                                            @foreach (var freq in Enum.GetValues<RecurrenceFrequency>())
+                                            {
+                                                <option value="@freq">@freq</option>
+                                            }
+                                        </InputSelect>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-semibold">Repeat Every</label>
+                                        <div class="input-group input-group-sm">
+                                            <InputNumber class="form-control" @bind-Value="_createModel.Recurrence.Interval" min="1" max="52" />
+                                            <span class="input-group-text">@GetIntervalUnit(_createModel.Recurrence.Frequency)</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-semibold">End Date *</label>
+                                        <InputDate class="form-control form-control-sm" @bind-Value="_createModel.Recurrence.EndDate" />
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="CloseCreateModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@_isSubmitting">
+                            @(_isSubmitting ? "Booking..." : "Confirm Booking")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Booking Details Modal -->
+@if (_selectedBooking is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@_selectedBooking.Title</h5>
+                    <button type="button" class="btn-close" @onclick="CloseDetailsModal"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span class="text-muted">Resource</span>
+                            <span class="fw-semibold">[@_selectedBooking.ResourceType] @_selectedBooking.ResourceName</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span class="text-muted">Date</span>
+                            <span>@_selectedBooking.StartTime.ToString("dddd, MMM dd, yyyy")</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span class="text-muted">Time Slot</span>
+                            <span>@_selectedBooking.StartTime.ToString("HH:mm") – @_selectedBooking.EndTime.ToString("HH:mm")</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span class="text-muted">Booked By</span>
+                            <span>@_selectedBooking.UserFullName</span>
+                        </li>
+                        @if (_selectedBooking.RecurrenceRule is not null)
+                        {
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="text-muted">Recurrence</span>
+                                <span class="badge bg-info text-dark">
+                                    Every @_selectedBooking.RecurrenceRule.Interval @GetIntervalUnit(_selectedBooking.RecurrenceRule.Frequency) until @_selectedBooking.RecurrenceRule.EndDate.ToString("yyyy-MM-dd")
+                                </span>
+                            </li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(_selectedBooking.Notes))
+                        {
+                            <li class="list-group-item">
+                                <div class="text-muted small mb-1">Notes</div>
+                                <div>@_selectedBooking.Notes</div>
+                            </li>
+                        }
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    @if (CanCancelSelectedBooking())
+                    {
+                        <button type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                @onclick="() => HandleCancelBookingAsync(_selectedBooking.Id, false)">
+                            Cancel Booking
+                        </button>
+                        @if (_selectedBooking.RecurrenceRuleId.HasValue)
+                        {
+                            <button type="button"
+                                    class="btn btn-warning btn-sm"
+                                    @onclick="() => HandleCancelBookingAsync(_selectedBooking.Id, true)">
+                                Cancel Series
+                            </button>
+                        }
+                    }
+                    <button type="button" class="btn btn-secondary btn-sm" @onclick="CloseDetailsModal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "resourceId")]
+    private int? QueryResourceId { get; set; }
+
+    private List<ResourceDto> _resources = [];
+    private List<ReservationDto> _bookings = [];
+    private int _selectedResourceId;
+    private DateTime _weekStart;
+    private bool _isLoading = true;
+
+    private int _currentUserId;
+    private bool _isAdmin;
+
+    // Create modal state
+    private bool _isCreateModalOpen;
+    private bool _isSubmitting;
+    private CreateReservationDto _createModel = new();
+    private DateOnly _bookingDate;
+    private TimeOnly _bookingStartTime;
+    private TimeOnly _bookingEndTime;
+    private List<string> _conflictErrors = [];
+
+    // Details modal state
+    private ReservationDto? _selectedBooking;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userIdClaim = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        int.TryParse(userIdClaim, out _currentUserId);
+        _isAdmin = authState.User.IsInRole(nameof(UserRole.Admin));
+
+        _weekStart = GetMondayOfWeek(DateTime.Today);
+        _resources = await ResourceService.GetAllResourcesAsync(activeOnly: true);
+
+        if (QueryResourceId.HasValue && _resources.Any(r => r.Id == QueryResourceId.Value))
+        {
+            _selectedResourceId = QueryResourceId.Value;
+        }
+
+        await LoadBookingsAsync();
+    }
+
+    private async Task LoadBookingsAsync()
+    {
+        _isLoading = true;
+        int? filterResourceId = _selectedResourceId > 0 ? _selectedResourceId : null;
+        DateTime rangeEnd = _weekStart.AddDays(7);
+
+        _bookings = await ReservationService.GetReservationsByDateRangeAsync(_weekStart, rangeEnd, filterResourceId);
+        _isLoading = false;
+    }
+
+    private async Task PreviousWeekAsync()
+    {
+        _weekStart = _weekStart.AddDays(-7);
+        await LoadBookingsAsync();
+    }
+
+    private async Task NextWeekAsync()
+    {
+        _weekStart = _weekStart.AddDays(7);
+        await LoadBookingsAsync();
+    }
+
+    private async Task GoToCurrentWeekAsync()
+    {
+        _weekStart = GetMondayOfWeek(DateTime.Today);
+        await LoadBookingsAsync();
+    }
+
+    private async Task OnResourceFilterChangedAsync(ChangeEventArgs e)
+    {
+        int.TryParse(e.Value?.ToString(), out _selectedResourceId);
+        await LoadBookingsAsync();
+    }
+
+    private static DateTime GetMondayOfWeek(DateTime date)
+    {
+        int diff = (7 + (date.DayOfWeek - DayOfWeek.Monday)) % 7;
+        return date.AddDays(-diff).Date;
+    }
+    private bool IsSlotClosedForSelectedResource(DayOfWeek day, int hour)
+    {
+        if (_selectedResourceId <= 0) return false;
+
+        var resource = _resources.FirstOrDefault(r => r.Id == _selectedResourceId);
+        var schedule = resource?.OperatingHours.FirstOrDefault(oh => oh.DayOfWeek == day);
+        if (schedule is null) return false;
+        if (schedule.IsClosed) return true;
+
+        var slotTime = new TimeOnly(hour, 0);
+        return slotTime < schedule.OpenTime || slotTime >= schedule.CloseTime;
+    }
+
+    private List<ReservationDto> GetBookingsForSlot(DateTime slotStart, DateTime slotEnd)
+    {
+        return _bookings
+            .Where(b => b.StartTime < slotEnd && b.EndTime > slotStart)
+            .ToList();
+    }
+
+    private void HandleCellClick(DateTime cellStart, bool isClosed, bool hasBookings)
+    {
+        if (isClosed)
+        {
+            ToastService.ShowWarning("This resource is closed during this time slot.");
+            return;
+        }
+
+        if (_selectedResourceId > 0 && hasBookings)
+        {
+            ToastService.ShowWarning("This time slot is already booked for the selected resource.");
+            return;
+        }
+
+        OpenCreateModal(cellStart);
+    }
+
+    private void OpenCreateModal(DateTime defaultStart)
+    {
+        _conflictErrors.Clear();
+        _bookingDate = DateOnly.FromDateTime(defaultStart);
+        _bookingStartTime = TimeOnly.FromDateTime(defaultStart);
+        _bookingEndTime = _bookingStartTime.AddHours(1);
+
+        _createModel = new CreateReservationDto
+        {
+            ResourceId = _selectedResourceId > 0 ? _selectedResourceId : (_resources.FirstOrDefault()?.Id ?? 0),
+            IsRecurring = false
+        };
+
+        _isCreateModalOpen = true;
+    }
+
+    private void CloseCreateModal()
+    {
+        _isCreateModalOpen = false;
+    }
+
+    private void OnBookingDateChanged(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var parsedDate))
+        {
+            _bookingDate = parsedDate;
+            if (_createModel.Recurrence is not null && _createModel.Recurrence.EndDate < _bookingDate)
+            {
+                _createModel.Recurrence.EndDate = _bookingDate.AddDays(7);
+            }
+        }
+    }
+
+    private static void UpdateTime(ChangeEventArgs e, Action<TimeOnly> setter)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), out var parsedTime))
+        {
+            setter(parsedTime);
+        }
+    }
+
+    private void OnRecurringToggle(ChangeEventArgs e)
+    {
+        bool isChecked = (bool)(e.Value ?? false);
+        _createModel.IsRecurring = isChecked;
+        _createModel.Recurrence = isChecked
+            ? new RecurrenceRuleDto
+            {
+                Frequency = RecurrenceFrequency.Weekly,
+                Interval = 1,
+                EndDate = _bookingDate.AddDays(28)
+            }
+            : null;
+    }
+
+    private async Task HandleCreateBookingAsync()
+    {
+        _conflictErrors.Clear();
+        _createModel.StartTime = _bookingDate.ToDateTime(_bookingStartTime);
+        _createModel.EndTime = _bookingDate.ToDateTime(_bookingEndTime);
+
+        _isSubmitting = true;
+
+        try
+        {
+            var result = await ReservationService.CreateReservationAsync(_currentUserId, _createModel);
+            if (result.Succeeded)
+            {
+                int count = result.CreatedReservations.Count;
+                ToastService.ShowSuccess(count > 1 ? $"{count} recurring bookings created." : "Booking confirmed.");
+                CloseCreateModal();
+                await LoadBookingsAsync();
+            }
+            else
+            {
+                _conflictErrors = result.Conflicts.Any()
+                    ? result.Conflicts
+                    : [result.ErrorMessage ?? "Booking failed."];
+                ToastService.ShowError(result.ErrorMessage ?? "Unable to create booking.");
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private void OpenDetailsModal(ReservationDto booking)
+    {
+        _selectedBooking = booking;
+    }
+
+    private void CloseDetailsModal()
+    {
+        _selectedBooking = null;
+    }
+
+    private bool CanCancelSelectedBooking()
+    {
+        if (_selectedBooking is null) return false;
+        if (_selectedBooking.Status != ReservationStatus.Confirmed && _selectedBooking.Status != ReservationStatus.Pending)
+            return false;
+
+        return _isAdmin || _selectedBooking.UserId == _currentUserId;
+    }
+
+    private async Task HandleCancelBookingAsync(int bookingId, bool entireSeries)
+    {
+        var success = await ReservationService.CancelReservationAsync(bookingId, entireSeries);
+        if (success)
+        {
+            ToastService.ShowSuccess(entireSeries ? "Recurring series cancelled." : "Booking cancelled.");
+            CloseDetailsModal();
+            await LoadBookingsAsync();
+        }
+        else
+        {
+            ToastService.ShowError("Failed to cancel booking.");
+        }
+    }
+
+    private static string GetBookingBadgeClass(ReservationDto booking) => booking.ResourceType switch
+    {
+        ResourceType.Room => "bg-primary",
+        ResourceType.Equipment => "bg-info text-dark",
+        ResourceType.Vehicle => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+
+    private static string GetIntervalUnit(RecurrenceFrequency freq) => freq switch
+    {
+        RecurrenceFrequency.Daily => "day(s)",
+        RecurrenceFrequency.Weekly => "week(s)",
+        RecurrenceFrequency.Monthly => "month(s)",
+        _ => "week(s)"
+    };
+}
