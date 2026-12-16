@@ -33,6 +33,79 @@ namespace BL_Reservation.Controllers
             return Ok(result);
         }
 
+        [HttpPost("verify-email")]
+        public async Task<ActionResult<AuthResultDto>> VerifyEmail([FromBody] VerifyCodeRequestDto request)
+        {
+            var result = await authService.VerifyEmailAsync(request);
+            if (!result.Succeeded)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("resend-code")]
+        public async Task<ActionResult<AuthResultDto>> ResendCode([FromBody] ResendCodeRequestDto request)
+        {
+            var result = await authService.ResendVerificationCodeAsync(request);
+            if (!result.Succeeded)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("request-recovery")]
+        public async Task<ActionResult<AuthResultDto>> RequestRecovery([FromBody] ResendCodeRequestDto request)
+        {
+            var result = await authService.RequestAccountRecoveryAsync(request);
+            if (!result.Succeeded)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("confirm-recovery")]
+        public async Task<ActionResult<AuthResultDto>> ConfirmRecovery([FromBody] VerifyCodeRequestDto request)
+        {
+            var result = await authService.ConfirmAccountRecoveryAsync(request);
+            if (!result.Succeeded)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("forgot-password")]
+        public async Task<ActionResult<AuthResultDto>> ForgotPassword([FromBody] ResendCodeRequestDto request)
+        {
+            var result = await authService.ForgotPasswordAsync(request);
+            if (!result.Succeeded)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("reset-password")]
+        public async Task<ActionResult<AuthResultDto>> ResetPassword([FromBody] ResetPasswordRequestDto request)
+        {
+            var result = await authService.ResetPasswordAsync(request);
+            if (!result.Succeeded)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+
         [HttpPost("logout")]
         public async Task<IActionResult> Logout()
         {

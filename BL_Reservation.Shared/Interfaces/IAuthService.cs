@@ -9,6 +9,12 @@ namespace BL_Reservation.Shared.Interfaces
     {
         Task<AuthResultDto> LoginAsync(LoginRequestDto request);
         Task<AuthResultDto> RegisterAsync(RegisterRequestDto request);
+        Task<AuthResultDto> VerifyEmailAsync(VerifyCodeRequestDto request);
+        Task<AuthResultDto> ResendVerificationCodeAsync(ResendCodeRequestDto request);
+        Task<AuthResultDto> RequestAccountRecoveryAsync(ResendCodeRequestDto request);
+        Task<AuthResultDto> ConfirmAccountRecoveryAsync(VerifyCodeRequestDto request);
+        Task<AuthResultDto> ForgotPasswordAsync(ResendCodeRequestDto request);
+        Task<AuthResultDto> ResetPasswordAsync(ResetPasswordRequestDto request);
         Task LogoutAsync();
     }
 }

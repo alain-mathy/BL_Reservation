@@ -1,6 +1,7 @@
 using BL_Reservation.Client.Pages;
 using BL_Reservation.Client.Services;
 using BL_Reservation.Components;
+using BL_Reservation.Configuration;
 using BL_Reservation.Data;
 using BL_Reservation.Security;
 using BL_Reservation.Services;
@@ -38,6 +39,8 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthenticationStateProvider, PersistingServerAuthenticationStateProvider>();
 builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
+builder.Services.AddScoped<IEmailService, MigaduEmailService>();
 
 builder.Services.AddScoped<IAuthService, ServerAuthService>();
 builder.Services.AddScoped<IUserService, ServerUserService>();

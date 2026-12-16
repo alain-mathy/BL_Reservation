@@ -36,6 +36,7 @@ namespace BL_Reservation.Data.Configurations
             builder.Property(u => u.HouseNumber).HasMaxLength(20);
             builder.Property(u => u.PostalCode).HasMaxLength(20);
             builder.Property(u => u.City).HasMaxLength(100);
+            builder.Property(u => u.VerificationCode).HasMaxLength(6);
 
             // Global query filter for soft delete
             //builder.HasQueryFilter(u => !u.IsDeleted);

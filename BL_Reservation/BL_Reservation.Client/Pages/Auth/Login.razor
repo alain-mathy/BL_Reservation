@@ -24,7 +24,7 @@
                         <div class="mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <label for="password" class="form-label fw-semibold mb-0">Password</label>
-                                <a href="/reset-password" class="text-decoration-none small fw-semibold">Forgot password?</a>
+                                <a href="@($"/forgot-password?email={Uri.EscapeDataString(_model.Email ?? string.Empty)}")" class="text-decoration-none small fw-semibold">Forgot password?</a>
                             </div>
                             <div class="input-group">
                                 <InputText id="password"
@@ -78,6 +78,16 @@
             {
                 Nav.NavigateTo(string.IsNullOrWhiteSpace(ReturnUrl) ? "/" : ReturnUrl, forceLoad: true);
             }
+            else if (result.RequiresEmailVerification)
+            {
+                ToastService.ShowWarning(result.ErrorMessage ?? "Please verify your email address.");
+                Nav.NavigateTo($"/verify-email?email={Uri.EscapeDataString(_model.Email)}");
+            }
+            else if (result.IsAccountDeleted)
+            {
+                ToastService.ShowWarning(result.ErrorMessage ?? "Account is deactivated.");
+                Nav.NavigateTo($"/recover-account?email={Uri.EscapeDataString(_model.Email)}");
+            }
             else
             {
                 ToastService.ShowError(result.ErrorMessage ?? "Invalid login attempt.");
@@ -90,6 +100,7 @@
             _isSubmitting = false;
         }
     }
+
 
     private void TogglePasswordVisibility()
     {

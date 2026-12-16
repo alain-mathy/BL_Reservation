@@ -20,6 +20,8 @@ namespace BL_Reservation.Entities
         public DateTime? LastLogin { get; set; }
         public bool IsDeleted { get; set; } = false;
         public bool IsEmailConfirmed { get; set; } = false;
+        public string? VerificationCode { get; set; }
+        public DateTime? VerificationCodeExpiresAt { get; set; }
 
         public int RoleId { get; set; }
         public Role Role { get; set; } = default!;

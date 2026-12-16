@@ -1,0 +1,118 @@
+﻿@page "/recover-account"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+
+<PageTitle>Recover Account</PageTitle>
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-5">
+            <div class="card shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h4 class="mb-0">Recover Deactivated Account</h4>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">
+                        Enter your email address to receive a 6-digit recovery code via email, then enter the code below to reactivate your account.
+                    </p>
+
+                    <div class="mb-3">
+                        <label class="form-label">Email address</label>
+                        <div class="input-group">
+                            <input type="email"
+                                   class="form-control"
+                                   @bind="_model.Email"
+                                   placeholder="name@example.com" />
+                            <button type="button"
+                                    class="btn btn-outline-primary"
+                                    disabled="@_isSendingCode"
+                                    @onclick="HandleSendCodeAsync">
+                                @(_isSendingCode ? "Sending..." : "Send Code")
+                            </button>
+                        </div>
+                    </div>
+
+                    <hr class="my-3" />
+
+                    <EditForm Model="_model" OnValidSubmit="HandleConfirmRecoveryAsync">
+                        <DataAnnotationsValidator />
+
+                        <div class="mb-3">
+                            <label class="form-label">6-Digit Recovery Code</label>
+                            <InputText class="form-control text-center fw-bold fs-4"
+                                       style="letter-spacing: 0.4em;"
+                                       maxlength="6"
+                                       @bind-Value="_model.Code"
+                                       placeholder="000000" />
+                            <ValidationMessage For="@(() => _model.Code)" class="text-danger small" />
+                        </div>
+
+                        <button type="submit" class="btn btn-success w-100" disabled="@_isSubmitting">
+                            @(_isSubmitting ? "Recovering..." : "Confirm & Recover Account")
+                        </button>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "email")]
+    private string? QueryEmail { get; set; }
+
+    private readonly VerifyCodeRequestDto _model = new();
+    private bool _isSendingCode;
+    private bool _isSubmitting;
+
+    protected override void OnParametersSet()
+    {
+        if (!string.IsNullOrWhiteSpace(QueryEmail) && string.IsNullOrWhiteSpace(_model.Email))
+        {
+            _model.Email = QueryEmail;
+        }
+    }
+
+    private async Task HandleSendCodeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_model.Email))
+        {
+            ToastService.ShowWarning("Please enter your email address.");
+            return;
+        }
+
+        _isSendingCode = true;
+
+        try
+        {
+            await AuthService.RequestAccountRecoveryAsync(new ResendCodeRequestDto { Email = _model.Email });
+            ToastService.ShowInfo("If a deactivated account matches this email, a 6-digit code has been sent.");
+        }
+        finally
+        {
+            _isSendingCode = false;
+        }
+    }
+
+    private async Task HandleConfirmRecoveryAsync()
+    {
+        _isSubmitting = true;
+
+        try
+        {
+            var result = await AuthService.ConfirmAccountRecoveryAsync(_model);
+            if (result.Succeeded)
+            {
+                ToastService.ShowSuccess("Account recovered successfully! You can now sign in.");
+                Nav.NavigateTo("/login");
+            }
+            else
+            {
+                ToastService.ShowError(result.ErrorMessage ?? "Invalid recovery code.");
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

@@ -1,0 +1,125 @@
+﻿@page "/verify-email"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+
+<PageTitle>Verify Email</PageTitle>
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-5">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">Verify Your Email</h4>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">
+                        Please enter the 6-digit verification code sent to your email address.
+                    </p>
+
+                    <EditForm Model="_model" OnValidSubmit="HandleVerifyAsync">
+                        <DataAnnotationsValidator />
+
+                        <div class="mb-3">
+                            <label class="form-label">Email address</label>
+                            <InputText class="form-control" @bind-Value="_model.Email" placeholder="name@example.com" />
+                            <ValidationMessage For="@(() => _model.Email)" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">6-Digit Code</label>
+                            <InputText class="form-control text-center fw-bold fs-4"
+                                       style="letter-spacing: 0.4em;"
+                                       maxlength="6"
+                                       @bind-Value="_model.Code"
+                                       placeholder="000000" />
+                            <ValidationMessage For="@(() => _model.Code)" class="text-danger small" />
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100" disabled="@_isSubmitting">
+                            @(_isSubmitting ? "Verifying..." : "Verify Email")
+                        </button>
+                    </EditForm>
+
+                    <hr class="my-3" />
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">Didn't receive the code?</span>
+                        <button type="button"
+                                class="btn btn-link btn-sm p-0 text-decoration-none"
+                                disabled="@_isResending"
+                                @onclick="HandleResendAsync">
+                            @(_isResending ? "Sending..." : "Resend Code")
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "email")]
+    private string? QueryEmail { get; set; }
+
+    private readonly VerifyCodeRequestDto _model = new();
+    private bool _isSubmitting;
+    private bool _isResending;
+
+    protected override void OnParametersSet()
+    {
+        if (!string.IsNullOrWhiteSpace(QueryEmail) && string.IsNullOrWhiteSpace(_model.Email))
+        {
+            _model.Email = QueryEmail;
+        }
+    }
+
+    private async Task HandleVerifyAsync()
+    {
+        _isSubmitting = true;
+
+        try
+        {
+            var result = await AuthService.VerifyEmailAsync(_model);
+            if (result.Succeeded)
+            {
+                ToastService.ShowSuccess("Email verified! You can now sign in.");
+                Nav.NavigateTo("/login");
+            }
+            else
+            {
+                ToastService.ShowError(result.ErrorMessage ?? "Invalid verification code.");
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private async Task HandleResendAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_model.Email))
+        {
+            ToastService.ShowWarning("Please enter your email address first.");
+            return;
+        }
+
+        _isResending = true;
+
+        try
+        {
+            var result = await AuthService.ResendVerificationCodeAsync(new ResendCodeRequestDto { Email = _model.Email });
+            if (result.Succeeded)
+            {
+                ToastService.ShowSuccess("A new verification code has been sent to your email.");
+            }
+            else
+            {
+                ToastService.ShowError(result.ErrorMessage ?? "Failed to resend verification code.");
+            }
+        }
+        finally
+        {
+            _isResending = false;
+        }
+    }
+}

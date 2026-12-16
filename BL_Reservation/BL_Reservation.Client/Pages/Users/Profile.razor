@@ -209,6 +209,7 @@
         }
         _isLoading = false;
     }
+
     private void HandleAddressMapping(ProxyAddressItem selected)
     {
         _profileModel.Street = selected.Street;
@@ -216,6 +217,7 @@
         _profileModel.PostalCode = selected.PostalCode;
         _profileModel.City = selected.City;
     }
+    
     private async Task HandleUpdateProfileAsync()
     {
         if (_user is null) return;
@@ -230,6 +232,7 @@
             ToastService.ShowError("Failed to update profile.");
         }
     }
+
     private async Task HandleChangePasswordAsync()
     {
         if (_user is null) return;
@@ -244,20 +247,24 @@
             ToastService.ShowError("Failed to change password. Check your current password.");
         }
     }
+
     private async Task HandleDeleteAccountAsync()
     {
         if (_user is null) return;
+
         var success = await UserService.DeleteUserAsync(_user.Id);
         if (success)
         {
-            ToastService.ShowSuccess("Account marked as deleted.");
-            await LoadProfileAsync();
+            ToastService.ShowSuccess("Account deactivated. You can recover it anytime via email verification.");
+            await JS.InvokeAsync<bool>("authHelper.logout", "/api/auth/logout");
+            Nav.NavigateTo("/", forceLoad: true);
         }
         else
         {
-            ToastService.ShowError("Failed to delete account.");
+            ToastService.ShowError("Failed to deactivate account.");
         }
     }
+
     private async Task HandleRecoverAccountAsync()
     {
         if (_user is null) return;

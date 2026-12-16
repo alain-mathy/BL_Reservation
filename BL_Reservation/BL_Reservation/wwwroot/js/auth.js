@@ -19,13 +19,17 @@
         if (typeof data === 'object' && data !== null) {
             return {
                 succeeded: data.succeeded ?? response.ok,
-                errorMessage: data.errorMessage ?? (response.ok ? null : 'Invalid email or password.')
+                errorMessage: data.errorMessage ?? (response.ok ? null : 'Invalid email or password.'),
+                requiresEmailVerification: data.requiresEmailVerification ?? false,
+                isAccountDeleted: data.isAccountDeleted ?? false
             };
         }
 
         return {
             succeeded: response.ok,
-            errorMessage: response.ok ? null : 'Invalid email or password.'
+            errorMessage: response.ok ? null : 'Invalid email or password.',
+            requiresEmailVerification: false,
+            isAccountDeleted: false
         };
     },
     logout: async function (url) {
@@ -34,14 +38,6 @@
             credentials: 'same-origin'
         });
 
-        return response.ok;
-    },
-    updateProfile: async function (url, data) {
-        const response = await fetch(url, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        });
         return response.ok;
     }
 };

@@ -189,21 +189,25 @@
     private async Task HandleRegisterAsync()
     {
         _isSubmitting = true;
-        _errorMessage = null;
 
-        var result = await AuthService.RegisterAsync(_model);
-
-        if (result.Succeeded)
+        try
         {
-            _isRegistered = true;
-            ToastService.ShowSuccess("Registration successful! You can now sign in.");
-        }
-        else
-        {
-            _errorMessage = result.ErrorMessage ?? "Registration failed.";
-        }
+            var result = await AuthService.RegisterAsync(_model);
 
-        _isSubmitting = false;
+            if (result.Succeeded)
+            {
+                ToastService.ShowSuccess("Registration successful! Check your email for the 6-digit verification code.");
+                Nav.NavigateTo($"/verify-email?email={Uri.EscapeDataString(_model.Email)}");
+            }
+            else
+            {
+                ToastService.ShowError(result.ErrorMessage ?? "Registration failed.");
+            }
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
     }
 
     private void TogglePasswordVisibility()
